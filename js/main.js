@@ -59,13 +59,12 @@ function initBrandLogo() {
   });
 }
 
-/* 1. LOADING SCREEN (Uman-style Logo + Name Reveal & Fly-to-Header) */
+/* 1. LOADING SCREEN (Cinematic Brand Reveal & Dissolve) */
 function initLoadingScreen() {
   const loadingScreen = document.getElementById('loading-screen');
   const loaderBar = document.querySelector('.loader-bar');
   const loaderBarContainer = document.querySelector('.loader-bar-container');
   const loaderLogo = document.querySelector('.loader-logo');
-  const headerLogo = document.querySelector('.header .logo');
 
   if (!loadingScreen) return;
 
@@ -85,7 +84,7 @@ function initLoadingScreen() {
     brandWrap = document.createElement('div');
     brandWrap.className = 'loader-brand-wrap';
     const emblem = document.createElement('img');
-    emblem.src = '/assets/images/sm-logo.jpg?v=20261203';
+    emblem.src = '/assets/images/sm-logo.jpg?v=20261203e';
     emblem.alt = 'SM';
     emblem.className = 'loader-emblem-img';
     loaderLogo.parentNode.insertBefore(brandWrap, loaderLogo);
@@ -95,43 +94,21 @@ function initLoadingScreen() {
 
   let progress = 0;
   const interval = setInterval(() => {
-    progress += Math.floor(Math.random() * 18) + 8;
+    progress += Math.floor(Math.random() * 18) + 10;
     if (progress >= 100) {
       progress = 100;
       clearInterval(interval);
 
       setTimeout(() => {
         if (loaderBarContainer) loaderBarContainer.style.opacity = '0';
-        const flare = loadingScreen.querySelector('.intro-flare');
-        const bloom = loadingScreen.querySelector('.intro-bloom');
-        if (flare) flare.style.opacity = '0';
-        if (bloom) bloom.style.opacity = '0';
-
-        // Fly BOTH the Chinar-leaf SM emblem AND SM WEB STUDIO together to the top-left header
-        if (brandWrap && headerLogo) {
-          const fromRect = brandWrap.getBoundingClientRect();
-          const toRect = headerLogo.getBoundingClientRect();
-
-          if (fromRect.width > 0 && toRect.width > 0) {
-            const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
-            const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
-            const scale = Math.min(1, toRect.width / fromRect.width);
-            brandWrap.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`;
-          }
-        }
-
-        // Fade out backdrop as the brand unit lands on top-left header
-        setTimeout(() => {
-          loadingScreen.style.opacity = '0';
-          loadingScreen.style.visibility = 'hidden';
-          document.body.style.overflowY = 'auto';
-        }, 480);
-      }, 220);
+        loadingScreen.classList.add('is-leaving');
+        document.body.style.overflowY = 'auto';
+      }, 240);
     }
     if (loaderBar) {
       loaderBar.style.width = `${progress}%`;
     }
-  }, 45);
+  }, 40);
 }
 
 /* 2. THEME HANDLING (Dark Mode Only) */
