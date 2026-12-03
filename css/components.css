@@ -161,11 +161,22 @@ body.light-theme .glass-card::before {
 
 @media (max-width: 600px) {
   .hero-stats {
-    flex-wrap: wrap;
-    gap: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.65rem;
+    width: 100%;
+    margin-top: 2.25rem;
   }
   .stat-item {
-    flex: 1 1 40%;
+    min-width: 0;
+  }
+  .stat-item h4 {
+    font-size: clamp(1.45rem, 6vw, 1.85rem);
+  }
+  .stat-item p {
+    font-size: 0.68rem;
+    letter-spacing: 0.4px;
+    line-height: 1.3;
   }
 }
 

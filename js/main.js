@@ -236,23 +236,27 @@ function initStatsCounters() {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
         const counter = entry.target;
+        const startAttr = counter.getAttribute('data-start');
+        const startVal = startAttr !== null ? +startAttr : 0;
         const target = +counter.getAttribute('data-target');
+        const prefix = counter.getAttribute('data-prefix') || '';
         const duration = 2000; // 2 seconds animation
-        const increment = target / (duration / 16); // ~60fps
-        
-        let current = 0;
-        
-        const updateCount = () => {
-          current += increment;
-          if (current < target) {
-            counter.innerText = Math.ceil(current);
+        const startTime = performance.now();
+
+        const updateCount = (now) => {
+          const progress = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const current = startVal + (target - startVal) * eased;
+
+          if (progress < 1) {
+            counter.innerText = startVal > target ? Math.ceil(current) : Math.floor(current);
             requestAnimationFrame(updateCount);
           } else {
-            counter.innerText = target;
+            counter.innerText = `${prefix}${target}`;
           }
         };
-        
-        updateCount();
+
+        requestAnimationFrame(updateCount);
         observer.unobserve(counter);
       }
     });
