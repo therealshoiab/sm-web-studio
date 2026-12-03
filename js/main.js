@@ -439,212 +439,529 @@ window.showToast = function(message, type = 'success') {
   }, 4000);
 };
 
-/* 11. ANIMATED PURPLE LIGHT-THREADS BACKGROUND */
+/* 11. WEBGL PURPLE LIGHT-THREADS RIBBON (Mouse & Scroll Reactive, No Cursor Dot) */
 function initPurpleThreads() {
-  if (document.getElementById('purple-threads-canvas')) return;
+  if (document.querySelector('.ribbon')) return;
+
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReducedMotion) return;
+
+  const ribbonWrap = document.createElement('div');
+  ribbonWrap.className = 'ribbon';
+  ribbonWrap.setAttribute('aria-hidden', 'true');
 
   const canvas = document.createElement('canvas');
-  canvas.id = 'purple-threads-canvas';
-  canvas.setAttribute('aria-hidden', 'true');
+  ribbonWrap.appendChild(canvas);
 
   const mesh = document.querySelector('.bg-mesh-container');
   if (mesh && mesh.parentNode) {
-    mesh.parentNode.insertBefore(canvas, mesh.nextSibling);
+    mesh.parentNode.insertBefore(ribbonWrap, mesh.nextSibling);
   } else {
-    document.body.prepend(canvas);
+    document.body.prepend(ribbonWrap);
   }
 
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  const gl = canvas.getContext('webgl', {
+    alpha: true,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    premultipliedAlpha: true,
+    powerPreference: 'low-power',
+    failIfMajorPerformanceCaveat: false
+  });
 
-  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!gl) return;
+
+  const isMobile = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth < 768;
+  const maxStrands = isMobile ? 96 : 200;
+  const minStrands = isMobile ? 46 : 90;
+  const segs = isMobile ? 56 : 84;
+  const dustCount = isMobile ? 120 : 380;
+
+  // Mulberry32 deterministic PRNG
+  let seedState = 20261110;
+  function rand() {
+    seedState |= 0;
+    seedState = (seedState + 0x6d2b79f5) | 0;
+    let t = Math.imul(seedState ^ (seedState >>> 15), 1 | seedState);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.warn('Ribbon shader error:', gl.getShaderInfoLog(sh));
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return null;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.warn('Ribbon program link error:', gl.getProgramInfoLog(prog));
+      return null;
+    }
+    return prog;
+  }
+
+  // --- 1. STRANDS SHADER ---
+  const strandVS = `
+    precision highp float;
+    attribute float a_t;
+    attribute float a_side;
+    attribute vec4 a_seed; // x: alphaSeed, y: tint, z: width/speedSeed, w: angle/offsetSeed
+
+    uniform float u_time;
+    uniform float u_aspect;
+    uniform float u_px;
+    uniform float u_width;
+    uniform float u_alpha;
+    uniform float u_soft;
+    uniform float u_gain;
+    uniform float u_energy;
+    uniform float u_reveal;
+    uniform vec4 u_shape; // x: apexX, y: curvature, z: apexY, w: twist
+    uniform vec3 u_ptr;   // x: ptrX * aspect, y: -ptrY, z: presence
+
+    varying float v_side;
+    varying float v_alpha;
+    varying float v_tint;
+
+    vec3 curvePoint(float t) {
+      float y = mix(1.18, -1.18, t);
+      float dy = y - u_shape.z;
+      float baseX = u_shape.x + u_shape.y * dy * dy;
+
+      float spread = (0.36 + 0.22 * u_energy + u_soft * 0.16) * pow(abs(dy) + 0.04, 1.35);
+      float ang = a_seed.w * 6.2831853 + t * (u_shape.w + u_energy * 1.4) + u_time * (0.22 + a_seed.z * 0.28);
+      float r = (0.18 + 0.82 * a_seed.x) * spread;
+
+      float wave = sin(t * 5.0 - u_time * (0.55 + a_seed.z * 0.4) + a_seed.x * 12.0) * (0.05 + 0.05 * u_energy);
+      float x = baseX + cos(ang) * r * 0.85 + wave;
+      float z = sin(ang) * r;
+      return vec3(x, y, z);
+    }
+
+    vec2 repel(vec2 s) {
+      vec2 dv = s - u_ptr.xy;
+      float f = u_ptr.z * exp(-dot(dv, dv) / 0.035);
+      return s + normalize(dv + vec2(0.0001, 0.0)) * f * 0.09;
+    }
+
+    void main() {
+      float dt = 0.015;
+      vec3 p0 = curvePoint(a_t);
+      vec3 p1 = curvePoint(min(1.0, a_t + dt));
+
+      vec2 s0 = repel(vec2(p0.x, p0.y));
+      vec2 s1 = repel(vec2(p1.x, p1.y));
+
+      vec2 dir = normalize(s1 - s0 + vec2(0.00001, -0.0001));
+      vec2 nrm = vec2(-dir.y, dir.x);
+
+      float width = (1.0 + a_seed.z * 1.6) * (1.0 + u_soft * 18.0) * u_width * u_px;
+      vec2 pos = s0 + nrm * a_side * width;
+      pos.x /= u_aspect;
+
+      float d = abs(p0.y - u_shape.z);
+      float core = 1.0 + 3.4 * exp(-d * d * 22.0) * (1.0 - u_soft * 0.85);
+      float ends = smoothstep(0.0, 0.12, a_t) * smoothstep(1.0, 0.8, a_t);
+      float depth = 0.45 + 0.55 * smoothstep(-0.3, 0.3, -p0.z);
+      float pulse = 1.0 + (1.1 * pow(0.5 + 0.5 * sin(a_t * 10.0 - u_time * (0.5 + a_seed.z * 0.9) + a_seed.x * 40.0), 8.0) - 0.3) * (1.0 - u_soft);
+      float rev = smoothstep(a_t - 0.18, a_t + 0.02, u_reveal * 1.2);
+
+      v_side = a_side;
+      v_tint = a_seed.y;
+      v_alpha = (0.13 + 0.14 * a_seed.x) * core * ends * depth * pulse * rev * (1.0 - u_soft * 0.9) * u_gain * u_alpha;
+
+      gl_Position = vec4(pos, 0.0, 1.0);
+    }
+  `;
+
+  const strandFS = `
+    precision highp float;
+    varying float v_side;
+    varying float v_alpha;
+    varying float v_tint;
+
+    void main() {
+      float e = 1.0 - abs(v_side);
+      e = e * e * (3.0 - 2.0 * e);
+
+      vec3 col = mix(vec3(0.56, 0.18, 0.92), vec3(0.85, 0.70, 1.0), smoothstep(0.1, 0.72, v_tint));
+      if (v_tint > 0.72 && v_tint < 0.88) {
+        col = mix(col, vec3(0.93, 0.45, 0.98), smoothstep(0.72, 0.80, v_tint));
+      } else if (v_tint >= 0.88) {
+        col = mix(col, vec3(0.40, 0.46, 1.0), smoothstep(0.88, 0.96, v_tint));
+      }
+
+      float a = clamp(v_alpha * e, 0.0, 1.0);
+      gl_FragColor = vec4(col * a, a);
+    }
+  `;
+
+  // --- 2. STARDUST POINTS SHADER ---
+  const dustVS = `
+    precision highp float;
+    attribute vec4 a_seed; // x: tSeed, y: radialSeed, z: sizeSeed, w: angleSeed
+    uniform float u_time;
+    uniform float u_aspect;
+    uniform float u_dpr;
+    uniform float u_soft;
+    uniform float u_gain;
+    uniform float u_reveal;
+    uniform vec4 u_shape;
+    varying float v_alpha;
+
+    void main() {
+      float t = fract(a_seed.x + u_time * (0.018 + a_seed.z * 0.025));
+      float y = mix(1.12, -1.12, t);
+      float dy = y - u_shape.z;
+      float baseX = u_shape.x + u_shape.y * dy * dy;
+
+      float spread = (0.48 + u_soft * 0.2) * pow(abs(dy) + 0.06, 1.25);
+      float ang = a_seed.w * 6.2831853 + t * u_shape.w + u_time * 0.18;
+      float r = (0.25 + 1.15 * a_seed.y) * spread;
+      float x = baseX + cos(ang) * r;
+
+      float twinkle = 0.4 + 0.6 * sin(u_time * (2.0 + a_seed.z * 3.0) + a_seed.x * 50.0);
+      float ends = smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.85, t);
+      float rev = smoothstep(t - 0.15, t + 0.05, u_reveal * 1.2);
+
+      v_alpha = 0.7 * twinkle * ends * rev * (1.0 - u_soft) * u_gain;
+      gl_PointSize = (1.0 + a_seed.z * 2.8) * u_dpr;
+      gl_Position = vec4(x / u_aspect, y, 0.0, 1.0);
+    }
+  `;
+
+  const dustFS = `
+    precision highp float;
+    varying float v_alpha;
+    void main() {
+      vec2 c = gl_PointCoord - vec2(0.5);
+      float d = dot(c, c) * 4.0;
+      if (d > 1.0) discard;
+      float a = (1.0 - d) * (1.0 - d) * v_alpha;
+      vec3 col = vec3(0.9, 0.8, 1.0);
+      gl_FragColor = vec4(col * a, a);
+    }
+  `;
+
+  // --- 3. APEX BLOOM / FLARE QUAD SHADER ---
+  const flareVS = `
+    precision highp float;
+    attribute vec2 a_q;
+    uniform vec2 u_center;
+    uniform vec2 u_size;
+    varying vec2 v_q;
+    void main() {
+      v_q = a_q;
+      gl_Position = vec4(u_center + a_q * u_size, 0.0, 1.0);
+    }
+  `;
+
+  const flareFS = `
+    precision highp float;
+    varying vec2 v_q;
+    uniform float u_intensity;
+    void main() {
+      float r2 = dot(v_q, v_q);
+      float core = exp(-r2 * 11.0);
+      float halo = exp(-r2 * 3.2) * 0.32;
+      float streak = exp(-v_q.y * v_q.y * 1200.0) * exp(-v_q.x * v_q.x * 7.0) * 0.65;
+
+      vec3 col = vec3(0.62, 0.30, 1.0) * halo + vec3(1.0, 0.93, 1.0) * (core * 0.85 + streak);
+      float a = clamp((core * 0.85 + halo + streak) * u_intensity, 0.0, 1.0);
+      gl_FragColor = vec4(col * a, a);
+    }
+  `;
+
+  const progStrand = createProgram(strandVS, strandFS);
+  const progDust = createProgram(dustVS, dustFS);
+  const progFlare = createProgram(flareVS, flareFS);
+  if (!progStrand || !progDust || !progFlare) return;
+
+  // Build strand geometry buffer (maxStrands * segs * 2 vertices)
+  const vertsPerStrand = (segs + 1) * 2;
+  const totalVerts = maxStrands * vertsPerStrand;
+  const strandData = new Float32Array(totalVerts * 6); // [t, side, s0, s1, s2, s3]
+  const strandIndices = [];
+
+  for (let s = 0; s < maxStrands; s++) {
+    const s0 = rand();
+    const s1 = rand();
+    const s2 = rand();
+    const s3 = rand();
+    const baseVert = s * vertsPerStrand;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+        const side = sideIdx === 0 ? -1 : 1;
+        const vIdx = baseVert + i * 2 + sideIdx;
+        const off = vIdx * 6;
+        strandData[off] = t;
+        strandData[off + 1] = side;
+        strandData[off + 2] = s0;
+        strandData[off + 3] = s1;
+        strandData[off + 4] = s2;
+        strandData[off + 5] = s3;
+      }
+      if (i < segs) {
+        const a = baseVert + i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        strandIndices.push(a, b, c, b, d, c);
+      }
+    }
+  }
+
+  const strandVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, strandVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, strandData, gl.STATIC_DRAW);
+
+  const strandIBO = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, strandIBO);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(strandIndices), gl.STATIC_DRAW);
+  const extUint32 = gl.getExtension('OES_element_index_uint');
+  if (!extUint32) {
+    // Fallback to Uint16 if OES_element_index_uint missing
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(strandIndices), gl.STATIC_DRAW);
+  }
+  const indexType = extUint32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+
+  // Dust buffer
+  const dustData = new Float32Array(dustCount * 4);
+  for (let i = 0; i < dustCount * 4; i++) dustData[i] = rand();
+  const dustVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, dustVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, dustData, gl.STATIC_DRAW);
+
+  // Flare quad buffer
+  const flareVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, flareVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+  // Uniform & attribute locations
+  const sLoc = {
+    a_t: gl.getAttribLocation(progStrand, 'a_t'),
+    a_side: gl.getAttribLocation(progStrand, 'a_side'),
+    a_seed: gl.getAttribLocation(progStrand, 'a_seed'),
+    u_time: gl.getUniformLocation(progStrand, 'u_time'),
+    u_aspect: gl.getUniformLocation(progStrand, 'u_aspect'),
+    u_px: gl.getUniformLocation(progStrand, 'u_px'),
+    u_width: gl.getUniformLocation(progStrand, 'u_width'),
+    u_alpha: gl.getUniformLocation(progStrand, 'u_alpha'),
+    u_soft: gl.getUniformLocation(progStrand, 'u_soft'),
+    u_gain: gl.getUniformLocation(progStrand, 'u_gain'),
+    u_energy: gl.getUniformLocation(progStrand, 'u_energy'),
+    u_reveal: gl.getUniformLocation(progStrand, 'u_reveal'),
+    u_shape: gl.getUniformLocation(progStrand, 'u_shape'),
+    u_ptr: gl.getUniformLocation(progStrand, 'u_ptr')
+  };
+
+  const dLoc = {
+    a_seed: gl.getAttribLocation(progDust, 'a_seed'),
+    u_time: gl.getUniformLocation(progDust, 'u_time'),
+    u_aspect: gl.getUniformLocation(progDust, 'u_aspect'),
+    u_dpr: gl.getUniformLocation(progDust, 'u_dpr'),
+    u_soft: gl.getUniformLocation(progDust, 'u_soft'),
+    u_gain: gl.getUniformLocation(progDust, 'u_gain'),
+    u_reveal: gl.getUniformLocation(progDust, 'u_reveal'),
+    u_shape: gl.getUniformLocation(progDust, 'u_shape')
+  };
+
+  const fLoc = {
+    a_q: gl.getAttribLocation(progFlare, 'a_q'),
+    u_center: gl.getUniformLocation(progFlare, 'u_center'),
+    u_size: gl.getUniformLocation(progFlare, 'u_size'),
+    u_intensity: gl.getUniformLocation(progFlare, 'u_intensity')
+  };
 
   let width = 0;
   let height = 0;
   let dpr = 1;
 
-  const strandCount = 88;
-  const strands = Array.from({ length: strandCount }, (_, i) => {
-    const ratio = i / (strandCount - 1);
-    const offset = (ratio - 0.5) * 2;
-    const centerBias = Math.exp(-offset * offset * 4.5);
-    return {
-      ratio,
-      offset,
-      centerBias,
-      phase: ratio * Math.PI * 3.4 + (i % 7) * 0.45,
-      speed: 0.34 + (i % 6) * 0.06,
-      width: 0.55 + centerBias * 1.2,
-      hueShift: i % 4
-    };
-  });
-
-  const particleCount = 85;
-  const particles = Array.from({ length: particleCount }, (_, i) => ({
-    t: Math.random(),
-    speed: 0.03 + Math.random() * 0.06,
-    strandIdx: i % strandCount,
-    size: 0.8 + Math.random() * 1.7,
-    alpha: 0.35 + Math.random() * 0.65
-  }));
-
   function resize(force) {
     const newW = window.innerWidth;
     const newH = window.innerHeight;
-    // Ignore minor mobile URL-bar height shifts during scroll to prevent canvas flicker/glitch
-    if (!force && Math.abs(newW - width) <= 2 && Math.abs(newH - height) <= 140) {
-      return;
-    }
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!force && Math.abs(newW - width) <= 2 && Math.abs(newH - height) <= 140) return;
+    dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
     width = newW;
     height = newH;
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gl.viewport(0, 0, canvas.width, canvas.height);
   }
 
   resize(true);
   window.addEventListener('resize', () => resize(false), { passive: true });
   window.addEventListener('orientationchange', () => setTimeout(() => resize(true), 200), { passive: true });
 
-  function getPointOnThread(offset, phase, speed, t, time, isMobile) {
-    const wave1 = Math.sin(t * 4.5 + time * speed + phase);
-    const wave2 = Math.cos(t * 2.8 - time * 0.32 + phase * 0.65);
+  // Pointer & Scroll state
+  let targetPtrX = 0, targetPtrY = 0, targetPtrOn = 0;
+  let ptrX = 0, ptrY = 0, ptrOn = 0;
 
-    if (isMobile) {
-      // Sweeping C-curve on right half -> bright spreaded waist -> bottom-right fan
-      const u = 1 - t;
-      const p0x = width * 1.12, p0y = -height * 0.04;
-      const p1x = width * 0.44, p1y = height * 0.30;
-      const p2x = width * 0.44, p2y = height * 0.70;
-      const p3x = width * 1.08, p3y = height * 1.05;
-
-      const spineX = u*u*u*p0x + 3*u*u*t*p1x + 3*u*t*t*p2x + t*t*t*p3x;
-      const spineY = u*u*u*p0y + 3*u*u*t*p1y + 3*u*t*t*p2y + t*t*t*p3y;
-
-      const pinch = 0.08 + Math.pow(Math.abs(t - 0.5) * 2, 1.3) * 0.92;
-      const spreadX = offset * (width * 0.34) * pinch + wave1 * 12 * pinch;
-      const spreadY = offset * (height * 0.08) * pinch + wave2 * 9 * pinch;
-      return { x: spineX + spreadX, y: spineY + spreadY };
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' || !isMobile) {
+      targetPtrX = (e.clientX / window.innerWidth) * 2 - 1;
+      targetPtrY = (e.clientY / window.innerHeight) * 2 - 1;
+      targetPtrOn = 1;
     }
+  }, { passive: true });
 
-    // Desktop: luminous sweeping diagonal optical ribbon from bottom-left/center to top-right
-    const baseX = width * (-0.06 + t * 1.14);
-    const baseY = height * (0.94 - Math.pow(t, 0.82) * 0.88);
-    const ribbonPinch = 0.24 + Math.sin(t * Math.PI) * 0.76;
-    const spread = offset * (height * 0.2) * ribbonPinch;
-    const flutter = wave1 * 18 + wave2 * 10;
-    return {
-      x: baseX + offset * 34 + wave2 * 9,
-      y: baseY + spread + flutter
-    };
+  document.documentElement.addEventListener('pointerleave', () => {
+    targetPtrOn = 0;
+  }, { passive: true });
+
+  function smoothstep(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
   }
 
-  let startTime = performance.now();
+  const isHome = window.location.pathname === '/' || window.location.pathname === '/index.html' || window.location.pathname === '';
 
-  function render(now) {
-    const time = (now - startTime) * 0.001;
-    const isMobile = width < 768;
+  let smoothScroll = window.scrollY || 0;
+  let energy = 0;
+  let soft = isHome ? 0 : 0.45;
+  let gain = isHome ? 1 : 0.72;
+  let timeAcc = 0;
+  let revealT = 0;
+  let lastNow = performance.now();
 
-    ctx.clearRect(0, 0, width, height);
+  requestAnimationFrame(() => canvas.classList.add('is-on'));
 
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
+    lastNow = now;
 
-    const segments = isMobile ? 38 : 44;
+    // Smooth pointer
+    const ptrRate = Math.min(1, dt * 9);
+    ptrX += (targetPtrX - ptrX) * ptrRate;
+    ptrY += (targetPtrY - ptrY) * ptrRate;
+    ptrOn += (targetPtrOn - ptrOn) * Math.min(1, dt * 4);
 
-    // 1. Wide diffused radial bloom at the luminous waist / focal point
-    const waistPt = getPointOnThread(0, 0, 0.4, 0.5, time, isMobile);
-    const bloomRadius = isMobile ? width * 0.65 : height * 0.55;
-    const radialBloom = ctx.createRadialGradient(waistPt.x, waistPt.y, 0, waistPt.x, waistPt.y, bloomRadius);
-    radialBloom.addColorStop(0, 'rgba(217, 70, 239, 0.32)');
-    radialBloom.addColorStop(0.28, 'rgba(147, 51, 234, 0.22)');
-    radialBloom.addColorStop(0.6, 'rgba(124, 58, 237, 0.09)');
-    radialBloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = radialBloom;
-    ctx.fillRect(0, 0, width, height);
+    // Smooth scroll & energy
+    const scrollDelta = (window.scrollY || 0) - smoothScroll;
+    smoothScroll += scrollDelta * Math.min(1, dt * 7);
+    const targetEnergy = Math.min(1, Math.abs(scrollDelta) / 380);
+    energy += (targetEnergy - energy) * Math.min(1, dt * 5);
+    timeAcc += dt + Math.abs(scrollDelta) * 0.0007;
 
-    // 2. Multi-layer spreaded ribbon glow along the spine
-    for (const aura of [
-      { width: isMobile ? 120 : 150, color: 'rgba(124, 58, 237, 0.11)' },
-      { width: isMobile ? 64 : 80, color: 'rgba(168, 85, 247, 0.16)' },
-      { width: isMobile ? 24 : 30, color: 'rgba(217, 70, 239, 0.24)' }
-    ]) {
-      ctx.beginPath();
-      for (let j = 0; j <= segments; j++) {
-        const t = j / segments;
-        const pt = getPointOnThread(0, 0, 0.4, t, time, isMobile);
-        if (j === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      }
-      ctx.strokeStyle = aura.color;
-      ctx.lineWidth = aura.width;
-      ctx.lineCap = 'round';
-      ctx.stroke();
+    if (revealT < 1) {
+      revealT = Math.min(1, revealT + dt / 2.2);
+    }
+    const revealEase = 1 - Math.pow(1 - revealT, 3);
+
+    const aspect = width / Math.max(1, height);
+    const scrollNorm = (smoothScroll / Math.max(1, height)) * 0.55;
+
+    const apexX = aspect * ((aspect > 1 ? 0.035 : 0.05) + (aspect > 1 ? 0.42 : 0.25) * Math.sin(scrollNorm * 1.1 + 0.08)) + ptrX * 0.04;
+    const curvature = (aspect > 1 ? 0.8 : 0.45) + 0.3 * Math.cos(scrollNorm * 0.9);
+    const apexY = -0.12 + 0.45 * Math.sin(scrollNorm * 0.8) - ptrY * 0.03;
+    const twist = 2.2 + 0.8 * Math.sin(scrollNorm * 0.5);
+
+    const scrollPages = smoothScroll / Math.max(1, height);
+    const uVal = smoothstep(0.35, 1.1, scrollPages);
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - height);
+    const distToBottom = (maxScroll - smoothScroll) / Math.max(1, height);
+
+    let targetSoft = 0.45;
+    let targetGain = 0.72;
+    if (isHome) {
+      targetSoft = uVal * smoothstep(0.25, 1.2, distToBottom);
+      if (aspect <= 1) targetSoft = Math.max(targetSoft, uVal * 0.6);
+      targetGain = aspect > 1 ? 1.0 : 1.0 - uVal * 0.35;
     }
 
-    // 3. 88 dense overlapping fiber-optic strands with white-violet luminous core
-    for (let i = 0; i < strandCount; i++) {
-      const s = strands[i];
-      const baseAlpha = 0.07 + s.centerBias * 0.36;
+    soft += (targetSoft - soft) * Math.min(1, dt * 4);
+    gain += (targetGain - gain) * Math.min(1, dt * 4);
 
-      ctx.beginPath();
-      for (let j = 0; j <= segments; j++) {
-        const t = j / segments;
-        const pt = getPointOnThread(s.offset, s.phase, s.speed, t, time, isMobile);
-        if (j === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      }
+    const activeStrands = Math.round(maxStrands + (minStrands - maxStrands) * smoothstep(0.05, 0.5, soft));
+    const indexCount = activeStrands * segs * 6;
+    const px = 1.0 / Math.max(1, canvas.height) * dpr;
 
-      if (s.centerBias > 0.78) {
-        ctx.strokeStyle = `rgba(252, 240, 255, ${baseAlpha * 1.1})`;
-      } else {
-        const grad = ctx.createLinearGradient(0, height * 0.85, width, height * 0.1);
-        if (s.hueShift === 0) {
-          grad.addColorStop(0, `rgba(124, 58, 237, ${baseAlpha * 0.5})`);
-          grad.addColorStop(0.5, `rgba(192, 132, 252, ${baseAlpha * 1.25})`);
-          grad.addColorStop(1, `rgba(147, 51, 234, ${baseAlpha * 0.45})`);
-        } else if (s.hueShift === 1) {
-          grad.addColorStop(0, `rgba(147, 51, 234, ${baseAlpha * 0.45})`);
-          grad.addColorStop(0.5, `rgba(232, 121, 249, ${baseAlpha * 1.3})`);
-          grad.addColorStop(1, `rgba(99, 102, 241, ${baseAlpha * 0.4})`);
-        } else {
-          grad.addColorStop(0, `rgba(99, 102, 241, ${baseAlpha * 0.45})`);
-          grad.addColorStop(0.5, `rgba(168, 85, 247, ${baseAlpha * 1.2})`);
-          grad.addColorStop(1, `rgba(192, 132, 252, ${baseAlpha * 0.4})`);
-        }
-        ctx.strokeStyle = grad;
-      }
+    const he = 1.0 - smoothstep(0.0, 0.35, soft);
+    const ve = 0.8 + 0.2 * smoothstep(0.05, 0.5, soft);
 
-      ctx.lineWidth = s.width;
-      ctx.stroke();
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+
+    // Draw Strands (Glow Pass + Crisp Pass)
+    gl.useProgram(progStrand);
+    gl.bindBuffer(gl.ARRAY_BUFFER, strandVBO);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, strandIBO);
+
+    const stride = 6 * 4;
+    gl.enableVertexAttribArray(sLoc.a_t);
+    gl.vertexAttribPointer(sLoc.a_t, 1, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(sLoc.a_side);
+    gl.vertexAttribPointer(sLoc.a_side, 1, gl.FLOAT, false, stride, 4);
+    gl.enableVertexAttribArray(sLoc.a_seed);
+    gl.vertexAttribPointer(sLoc.a_seed, 4, gl.FLOAT, false, stride, 8);
+
+    gl.uniform1f(sLoc.u_time, timeAcc);
+    gl.uniform1f(sLoc.u_aspect, aspect);
+    gl.uniform1f(sLoc.u_px, px);
+    gl.uniform1f(sLoc.u_soft, soft);
+    gl.uniform1f(sLoc.u_gain, gain);
+    gl.uniform1f(sLoc.u_energy, energy);
+    gl.uniform1f(sLoc.u_reveal, revealEase);
+    gl.uniform4f(sLoc.u_shape, apexX, curvature, apexY, twist);
+    gl.uniform3f(sLoc.u_ptr, ptrX * aspect, -ptrY, ptrOn);
+
+    if (he > 0.02) {
+      gl.uniform1f(sLoc.u_width, isMobile ? 5.0 : 7.0);
+      gl.uniform1f(sLoc.u_alpha, 0.085 * he * ve);
+      gl.drawElements(gl.TRIANGLES, indexCount, indexType, 0);
     }
 
-    // 4. Sparkling stardust particles gliding along the threads
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      if (!prefersReducedMotion) {
-        p.t = (p.t + p.speed * 0.008) % 1;
-      }
-      const s = strands[p.strandIdx];
-      const pt = getPointOnThread(s.offset, s.phase, s.speed, p.t, time, isMobile);
-      const edgeFade = Math.sin(p.t * Math.PI);
-      const alpha = p.alpha * edgeFade * 0.95;
+    gl.uniform1f(sLoc.u_width, 1.0);
+    gl.uniform1f(sLoc.u_alpha, ve);
+    gl.drawElements(gl.TRIANGLES, indexCount, indexType, 0);
 
-      if (alpha > 0.02) {
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(245, 230, 255, ${alpha})`;
-        ctx.fill();
-      }
+    // Draw Stardust Points
+    gl.useProgram(progDust);
+    gl.bindBuffer(gl.ARRAY_BUFFER, dustVBO);
+    gl.enableVertexAttribArray(dLoc.a_seed);
+    gl.vertexAttribPointer(dLoc.a_seed, 4, gl.FLOAT, false, 16, 0);
+    gl.uniform1f(dLoc.u_time, timeAcc);
+    gl.uniform1f(dLoc.u_aspect, aspect);
+    gl.uniform1f(dLoc.u_dpr, dpr);
+    gl.uniform1f(dLoc.u_soft, soft);
+    gl.uniform1f(dLoc.u_gain, gain);
+    gl.uniform1f(dLoc.u_reveal, revealEase);
+    gl.uniform4f(dLoc.u_shape, apexX, curvature, apexY, twist);
+    gl.drawArrays(gl.POINTS, 0, dustCount);
+
+    // Draw Apex Flare Quad
+    const flareIntensity = (1.0 - smoothstep(0.0, 0.35, soft)) * gain * revealEase;
+    if (flareIntensity > 0.01) {
+      gl.useProgram(progFlare);
+      gl.bindBuffer(gl.ARRAY_BUFFER, flareVBO);
+      gl.enableVertexAttribArray(fLoc.a_q);
+      gl.vertexAttribPointer(fLoc.a_q, 2, gl.FLOAT, false, 8, 0);
+      gl.uniform2f(fLoc.u_center, apexX / aspect, apexY);
+      gl.uniform2f(fLoc.u_size, 0.8 / aspect, 0.8);
+      gl.uniform1f(fLoc.u_intensity, flareIntensity * 0.72);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    ctx.restore();
-
-    if (!prefersReducedMotion) {
-      requestAnimationFrame(render);
-    }
+    requestAnimationFrame(frame);
   }
 
-  requestAnimationFrame(render);
+  requestAnimationFrame(frame);
 }
