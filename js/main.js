@@ -30,7 +30,6 @@
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
-  initBrandLogo();
   initLoadingScreen();
   initPurpleThreads();
   initTheme();
@@ -44,20 +43,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initCardSpotlightGlow();
   initProgressBars();
 });
-
-/* 0. HEADER SM BRAND BADGE */
-function initBrandLogo() {
-  const headerLogos = document.querySelectorAll('.header .logo');
-  headerLogos.forEach(logo => {
-    if (!logo.querySelector('.logo-chinar-badge')) {
-      const img = document.createElement('img');
-      img.src = '/assets/images/sm-logo.jpg?v=20261203';
-      img.alt = 'SM';
-      img.className = 'logo-chinar-badge';
-      logo.prepend(img);
-    }
-  });
-}
 
 /* 1. LOADING SCREEN (Cinematic Brand Reveal & Dissolve) */
 function initLoadingScreen() {
