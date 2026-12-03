@@ -44,56 +44,29 @@ document.addEventListener('DOMContentLoaded', () => {
   initProgressBars();
 });
 
-/* 1. LOADING SCREEN (Cinematic Brand Reveal & Dissolve) */
+/* 1. LOADING SCREEN (Classic Clean Brand & Smooth Progress Bar) */
 function initLoadingScreen() {
   const loadingScreen = document.getElementById('loading-screen');
   const loaderBar = document.querySelector('.loader-bar');
-  const loaderBarContainer = document.querySelector('.loader-bar-container');
-  const loaderLogo = document.querySelector('.loader-logo');
 
   if (!loadingScreen) return;
 
-  if (!loadingScreen.querySelector('.intro-bloom')) {
-    const bloom = document.createElement('div');
-    bloom.className = 'intro-bloom';
-    loadingScreen.prepend(bloom);
-  }
-  if (!loadingScreen.querySelector('.intro-flare')) {
-    const flare = document.createElement('div');
-    flare.className = 'intro-flare';
-    loadingScreen.prepend(flare);
-  }
-
-  let brandWrap = loadingScreen.querySelector('.loader-brand-wrap');
-  if (!brandWrap && loaderLogo) {
-    brandWrap = document.createElement('div');
-    brandWrap.className = 'loader-brand-wrap';
-    const emblem = document.createElement('img');
-    emblem.src = '/assets/images/sm-logo.jpg?v=20261203e';
-    emblem.alt = 'SM';
-    emblem.className = 'loader-emblem-img';
-    loaderLogo.parentNode.insertBefore(brandWrap, loaderLogo);
-    brandWrap.appendChild(emblem);
-    brandWrap.appendChild(loaderLogo);
-  }
-
   let progress = 0;
   const interval = setInterval(() => {
-    progress += Math.floor(Math.random() * 18) + 10;
+    progress += Math.floor(Math.random() * 5) + 3;
     if (progress >= 100) {
       progress = 100;
       clearInterval(interval);
 
       setTimeout(() => {
-        if (loaderBarContainer) loaderBarContainer.style.opacity = '0';
         loadingScreen.classList.add('is-leaving');
         document.body.style.overflowY = 'auto';
-      }, 240);
+      }, 350);
     }
     if (loaderBar) {
       loaderBar.style.width = `${progress}%`;
     }
-  }, 40);
+  }, 55);
 }
 
 /* 2. THEME HANDLING (Dark Mode Only) */

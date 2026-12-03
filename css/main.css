@@ -402,14 +402,17 @@ body.light-theme .glass-shape {
 
 .loader-logo {
   font-family: var(--font-body);
-  font-size: clamp(1.35rem, 5.5vw, 2.35rem);
+  font-size: clamp(1.35rem, 6vw, 2.5rem);
   font-weight: 700;
   margin-bottom: 0;
   letter-spacing: -0.025em;
   white-space: nowrap;
   text-align: center;
-  color: #ffffff;
-  animation: loaderTextRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+  background: linear-gradient(90deg, #c084fc 0%, #e9d5ff 50%, #a855f7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: loaderTextRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes loaderTextRise {
@@ -418,7 +421,7 @@ body.light-theme .glass-shape {
 }
 
 .loader-logo .text-gradient {
-  background: linear-gradient(90deg, #c084fc 0%, #e9d5ff 50%, #a855f7 100%);
+  background: inherit;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
