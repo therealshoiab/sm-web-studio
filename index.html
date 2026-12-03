@@ -27,11 +27,11 @@
   <meta property="twitter:image" content="https://smwebstudios.in/assets/images/og-home.jpg">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="assets/images/favicon.png?v=20261203">
+  <link rel="icon" type="image/png" href="assets/images/favicon.png?v=20261203b">
 
   <!-- Stylesheets -->
   <link rel="stylesheet" href="css/variables.css">
-  <link rel="stylesheet" href="css/main.css?v=20261203">
+  <link rel="stylesheet" href="css/main.css?v=20261203b">
   <link rel="stylesheet" href="css/components.css">
 
   <!-- Page-Specific Inline Styles for Hero Aesthetics -->
@@ -45,41 +45,48 @@
       min-height: calc(100vh - 120px);
     }
     @media (max-width: 991px) {
+      #hero {
+        padding-top: 6.25rem !important;
+        padding-bottom: 3.5rem !important;
+      }
       .hero-grid {
         grid-template-columns: 1fr;
-        gap: 3rem;
-        text-align: center;
-        padding-top: 4rem;
+        gap: 2.25rem;
+        text-align: left;
+        padding-top: 0.75rem;
       }
     }
     .hero-content h1 {
-      font-size: clamp(2.5rem, 5vw, 4.5rem);
-      line-height: 1.05;
-      margin-bottom: 1.5rem;
+      font-size: clamp(2.35rem, 5vw, 4.5rem);
+      line-height: 1.08;
+      margin-bottom: 1.25rem;
     }
     .hero-subtitle {
-      font-size: 1.25rem;
+      font-size: 1.15rem;
       color: var(--text-secondary);
       margin-bottom: 2rem;
       max-width: 600px;
+      line-height: 1.65;
     }
     @media (max-width: 991px) {
       .hero-subtitle {
-        margin-left: auto;
+        margin-left: 0;
         margin-right: auto;
+        font-size: 1.02rem;
       }
     }
     .hero-btns {
       display: flex;
-      gap: 1.25rem;
-      margin-bottom: 3rem;
+      gap: 1rem;
+      margin-bottom: 2.75rem;
     }
     @media (max-width: 991px) {
       .hero-btns {
-        justify-content: center;
+        justify-content: flex-start;
+        flex-wrap: wrap;
       }
       .hero-stats {
-        justify-content: center;
+        justify-content: flex-start;
       }
       .hero-3d-card {
         transform: none !important;
@@ -91,6 +98,10 @@
     @media (max-width: 480px) {
       .hero-btns {
         flex-direction: column;
+        align-items: flex-start;
+      }
+      .hero-btns .btn {
+        min-width: 210px;
       }
     }
     
@@ -861,7 +872,7 @@
   </script>
 
   <!-- Global Scripts -->
-  <script src="js/main.js?v=20261203"></script>
+  <script src="js/main.js?v=20261203b"></script>
   <script>
     // Client Endorsements Interactive Modal & Cloudflare D1 API Script
     document.addEventListener('DOMContentLoaded', () => {

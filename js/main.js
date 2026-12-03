@@ -45,13 +45,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initProgressBars();
 });
 
-/* 0. HEADER CHINAR-SM BRAND BADGE */
+/* 0. HEADER SM BRAND BADGE */
 function initBrandLogo() {
   const headerLogos = document.querySelectorAll('.header .logo');
   headerLogos.forEach(logo => {
     if (!logo.querySelector('.logo-chinar-badge')) {
       const img = document.createElement('img');
-      img.src = '/assets/images/favicon.svg';
+      img.src = '/assets/images/sm-logo.jpg?v=20261203';
       img.alt = 'SM';
       img.className = 'logo-chinar-badge';
       logo.prepend(img);
@@ -85,7 +85,7 @@ function initLoadingScreen() {
     brandWrap = document.createElement('div');
     brandWrap.className = 'loader-brand-wrap';
     const emblem = document.createElement('img');
-    emblem.src = '/assets/images/favicon.svg';
+    emblem.src = '/assets/images/sm-logo.jpg?v=20261203';
     emblem.alt = 'SM';
     emblem.className = 'loader-emblem-img';
     loaderLogo.parentNode.insertBefore(brandWrap, loaderLogo);
@@ -134,40 +134,10 @@ function initLoadingScreen() {
   }, 45);
 }
 
-/* 2. THEME HANDLING (Light / Dark Switch) */
+/* 2. THEME HANDLING (Dark Mode Only) */
 function initTheme() {
-  const themeInputs = document.querySelectorAll('.theme-switch-input');
-  if (themeInputs.length === 0) return;
-
-  const currentTheme = localStorage.getItem('theme') || 'dark';
-
-  if (currentTheme === 'light') {
-    document.body.classList.add('light-theme');
-    themeInputs.forEach(input => input.checked = true);
-  } else {
-    themeInputs.forEach(input => input.checked = false);
-  }
-
-  themeInputs.forEach(input => {
-    input.addEventListener('change', () => {
-      const isChecked = input.checked;
-      
-      // Sync all other theme switches on the page
-      themeInputs.forEach(otherInput => {
-        if (otherInput !== input) {
-          otherInput.checked = isChecked;
-        }
-      });
-
-      if (isChecked) {
-        document.body.classList.add('light-theme');
-        localStorage.setItem('theme', 'light');
-      } else {
-        document.body.classList.remove('light-theme');
-        localStorage.setItem('theme', 'dark');
-      }
-    });
-  });
+  document.body.classList.remove('light-theme');
+  localStorage.setItem('theme', 'dark');
 }
 
 
@@ -493,23 +463,23 @@ function initPurpleThreads() {
   let height = 0;
   let dpr = 1;
 
-  const strandCount = 72;
+  const strandCount = 88;
   const strands = Array.from({ length: strandCount }, (_, i) => {
     const ratio = i / (strandCount - 1);
     const offset = (ratio - 0.5) * 2;
-    const centerBias = Math.exp(-offset * offset * 5.2);
+    const centerBias = Math.exp(-offset * offset * 4.5);
     return {
       ratio,
       offset,
       centerBias,
-      phase: ratio * Math.PI * 3.1 + (i % 7) * 0.4,
-      speed: 0.35 + (i % 6) * 0.06,
-      width: 0.55 + centerBias * 1.15,
+      phase: ratio * Math.PI * 3.4 + (i % 7) * 0.45,
+      speed: 0.34 + (i % 6) * 0.06,
+      width: 0.55 + centerBias * 1.2,
       hueShift: i % 4
     };
   });
 
-  const particleCount = 75;
+  const particleCount = 85;
   const particles = Array.from({ length: particleCount }, (_, i) => ({
     t: Math.random(),
     speed: 0.03 + Math.random() * 0.06,
@@ -542,30 +512,30 @@ function initPurpleThreads() {
     const wave2 = Math.cos(t * 2.8 - time * 0.32 + phase * 0.65);
 
     if (isMobile) {
-      // Dramatic sweeping C-curve from top-right -> tight white-hot waist -> bottom-right
+      // Sweeping C-curve on right half -> bright spreaded waist -> bottom-right fan
       const u = 1 - t;
-      const p0x = width * 1.08, p0y = -height * 0.03;
-      const p1x = width * 0.34, p1y = height * 0.32;
-      const p2x = width * 0.34, p2y = height * 0.68;
-      const p3x = width * 1.04, p3y = height * 1.04;
+      const p0x = width * 1.12, p0y = -height * 0.04;
+      const p1x = width * 0.44, p1y = height * 0.30;
+      const p2x = width * 0.44, p2y = height * 0.70;
+      const p3x = width * 1.08, p3y = height * 1.05;
 
       const spineX = u*u*u*p0x + 3*u*u*t*p1x + 3*u*t*t*p2x + t*t*t*p3x;
       const spineY = u*u*u*p0y + 3*u*u*t*p1y + 3*u*t*t*p2y + t*t*t*p3y;
 
-      const pinch = 0.04 + Math.pow(Math.abs(t - 0.5) * 2, 1.45) * 0.96;
-      const spreadX = offset * (width * 0.24) * pinch + wave1 * 10 * pinch;
-      const spreadY = offset * (height * 0.06) * pinch + wave2 * 8 * pinch;
+      const pinch = 0.08 + Math.pow(Math.abs(t - 0.5) * 2, 1.3) * 0.92;
+      const spreadX = offset * (width * 0.34) * pinch + wave1 * 12 * pinch;
+      const spreadY = offset * (height * 0.08) * pinch + wave2 * 9 * pinch;
       return { x: spineX + spreadX, y: spineY + spreadY };
     }
 
     // Desktop: luminous sweeping diagonal optical ribbon from bottom-left/center to top-right
     const baseX = width * (-0.06 + t * 1.14);
     const baseY = height * (0.94 - Math.pow(t, 0.82) * 0.88);
-    const ribbonPinch = 0.22 + Math.sin(t * Math.PI) * 0.78;
-    const spread = offset * (height * 0.16) * ribbonPinch;
-    const flutter = wave1 * 16 + wave2 * 9;
+    const ribbonPinch = 0.24 + Math.sin(t * Math.PI) * 0.76;
+    const spread = offset * (height * 0.2) * ribbonPinch;
+    const flutter = wave1 * 18 + wave2 * 10;
     return {
-      x: baseX + offset * 28 + wave2 * 8,
+      x: baseX + offset * 34 + wave2 * 9,
       y: baseY + spread + flutter
     };
   }
@@ -575,41 +545,48 @@ function initPurpleThreads() {
   function render(now) {
     const time = (now - startTime) * 0.001;
     const isMobile = width < 768;
-    const isLight = document.body.classList.contains('light-theme');
 
     ctx.clearRect(0, 0, width, height);
 
     ctx.save();
-    ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
+    ctx.globalCompositeOperation = 'lighter';
 
-    const segments = isMobile ? 36 : 44;
+    const segments = isMobile ? 38 : 44;
 
-    // 1. Soft wide atmospheric purple aura along the ribbon spine
-    if (!isLight) {
-      for (const aura of [
-        { width: isMobile ? 46 : 64, color: 'rgba(147, 51, 234, 0.16)' },
-        { width: isMobile ? 16 : 22, color: 'rgba(217, 70, 239, 0.24)' }
-      ]) {
-        ctx.beginPath();
-        for (let j = 0; j <= segments; j++) {
-          const t = j / segments;
-          const pt = getPointOnThread(0, 0, 0.4, t, time, isMobile);
-          if (j === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
-        }
-        ctx.strokeStyle = aura.color;
-        ctx.lineWidth = aura.width;
-        ctx.lineCap = 'round';
-        ctx.stroke();
+    // 1. Wide diffused radial bloom at the luminous waist / focal point
+    const waistPt = getPointOnThread(0, 0, 0.4, 0.5, time, isMobile);
+    const bloomRadius = isMobile ? width * 0.65 : height * 0.55;
+    const radialBloom = ctx.createRadialGradient(waistPt.x, waistPt.y, 0, waistPt.x, waistPt.y, bloomRadius);
+    radialBloom.addColorStop(0, 'rgba(217, 70, 239, 0.32)');
+    radialBloom.addColorStop(0.28, 'rgba(147, 51, 234, 0.22)');
+    radialBloom.addColorStop(0.6, 'rgba(124, 58, 237, 0.09)');
+    radialBloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = radialBloom;
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Multi-layer spreaded ribbon glow along the spine
+    for (const aura of [
+      { width: isMobile ? 120 : 150, color: 'rgba(124, 58, 237, 0.11)' },
+      { width: isMobile ? 64 : 80, color: 'rgba(168, 85, 247, 0.16)' },
+      { width: isMobile ? 24 : 30, color: 'rgba(217, 70, 239, 0.24)' }
+    ]) {
+      ctx.beginPath();
+      for (let j = 0; j <= segments; j++) {
+        const t = j / segments;
+        const pt = getPointOnThread(0, 0, 0.4, t, time, isMobile);
+        if (j === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
       }
+      ctx.strokeStyle = aura.color;
+      ctx.lineWidth = aura.width;
+      ctx.lineCap = 'round';
+      ctx.stroke();
     }
 
-    // 2. 72 dense overlapping fiber-optic strands with white-violet glowing core
+    // 3. 88 dense overlapping fiber-optic strands with white-violet luminous core
     for (let i = 0; i < strandCount; i++) {
       const s = strands[i];
-      const baseAlpha = isLight
-        ? (0.06 + s.centerBias * 0.16)
-        : (0.09 + s.centerBias * 0.44);
+      const baseAlpha = 0.07 + s.centerBias * 0.36;
 
       ctx.beginPath();
       for (let j = 0; j <= segments; j++) {
@@ -619,9 +596,8 @@ function initPurpleThreads() {
         else ctx.lineTo(pt.x, pt.y);
       }
 
-      if (!isLight && s.centerBias > 0.72) {
-        // White-hot luminous core threads
-        ctx.strokeStyle = `rgba(250, 235, 255, ${baseAlpha * 1.15})`;
+      if (s.centerBias > 0.78) {
+        ctx.strokeStyle = `rgba(252, 240, 255, ${baseAlpha * 1.1})`;
       } else {
         const grad = ctx.createLinearGradient(0, height * 0.85, width, height * 0.1);
         if (s.hueShift === 0) {
@@ -644,7 +620,7 @@ function initPurpleThreads() {
       ctx.stroke();
     }
 
-    // 3. Sparkling stardust particles gliding along the threads
+    // 4. Sparkling stardust particles gliding along the threads
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
       if (!prefersReducedMotion) {
@@ -653,14 +629,12 @@ function initPurpleThreads() {
       const s = strands[p.strandIdx];
       const pt = getPointOnThread(s.offset, s.phase, s.speed, p.t, time, isMobile);
       const edgeFade = Math.sin(p.t * Math.PI);
-      const alpha = p.alpha * edgeFade * (isLight ? 0.55 : 0.95);
+      const alpha = p.alpha * edgeFade * 0.95;
 
       if (alpha > 0.02) {
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = isLight
-          ? `rgba(124, 58, 237, ${alpha})`
-          : `rgba(245, 230, 255, ${alpha})`;
+        ctx.fillStyle = `rgba(245, 230, 255, ${alpha})`;
         ctx.fill();
       }
     }
