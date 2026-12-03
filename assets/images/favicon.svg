@@ -1,11 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#6366f1;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#a855f7;stop-opacity:1" />
+    <linearGradient id="smBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="50%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="chinarStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#e9d5ff" stop-opacity="0.85"/>
     </linearGradient>
   </defs>
-  <circle cx="50" cy="50" r="45" fill="url(#grad)" />
-  <text x="50%" y="60%" font-family="sans-serif" font-weight="900" font-size="40" fill="#ffffff" text-anchor="middle">S</text>
-  <circle cx="75" cy="25" r="8" fill="#06b6d4" />
+  <!-- Rounded Purple Badge -->
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#smBgGrad)"/>
+  <rect x="6" y="6" width="108" height="108" rx="26" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="2"/>
+  <!-- Kashmiri Chinar Leaf Boundary -->
+  <path d="M60 14
+           L66 30 L78 23 L75 37 L96 31 L87 48 L104 54 L86 67 L95 81 L74 79 L76 92 L62 85
+           L62 104 L58 104 L58 85
+           L44 92 L46 79 L25 81 L34 67 L16 54 L33 48 L24 31 L45 37 L42 23 L54 30 Z"
+        fill="rgba(255,255,255,0.14)"
+        stroke="url(#chinarStroke)"
+        stroke-width="2.6"
+        stroke-linejoin="round"/>
+  <!-- Bold SM Monogram inside Chinar Leaf -->
+  <text x="60" y="67"
+        font-family="'Syne', 'Arial Black', sans-serif"
+        font-weight="900"
+        font-size="25"
+        letter-spacing="-0.5"
+        fill="#ffffff"
+        text-anchor="middle">SM</text>
 </svg>

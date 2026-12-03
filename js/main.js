@@ -30,6 +30,7 @@
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
+  initBrandLogo();
   initLoadingScreen();
   initPurpleThreads();
   initTheme();
@@ -44,7 +45,21 @@ document.addEventListener('DOMContentLoaded', () => {
   initProgressBars();
 });
 
-/* 1. LOADING SCREEN (Uman-style Logo Reveal & Fly-to-Header) */
+/* 0. HEADER CHINAR-SM BRAND BADGE */
+function initBrandLogo() {
+  const headerLogos = document.querySelectorAll('.header .logo');
+  headerLogos.forEach(logo => {
+    if (!logo.querySelector('.logo-chinar-badge')) {
+      const img = document.createElement('img');
+      img.src = '/assets/images/favicon.svg';
+      img.alt = 'SM';
+      img.className = 'logo-chinar-badge';
+      logo.prepend(img);
+    }
+  });
+}
+
+/* 1. LOADING SCREEN (Uman-style Logo + Name Reveal & Fly-to-Header) */
 function initLoadingScreen() {
   const loadingScreen = document.getElementById('loading-screen');
   const loaderBar = document.querySelector('.loader-bar');
@@ -54,7 +69,6 @@ function initLoadingScreen() {
 
   if (!loadingScreen) return;
 
-  // Enhance loading screen with bloom, flare, and emblem badge
   if (!loadingScreen.querySelector('.intro-bloom')) {
     const bloom = document.createElement('div');
     bloom.className = 'intro-bloom';
@@ -70,9 +84,10 @@ function initLoadingScreen() {
   if (!brandWrap && loaderLogo) {
     brandWrap = document.createElement('div');
     brandWrap.className = 'loader-brand-wrap';
-    const emblem = document.createElement('div');
-    emblem.className = 'loader-emblem';
-    emblem.textContent = 'SM';
+    const emblem = document.createElement('img');
+    emblem.src = '/assets/images/favicon.svg';
+    emblem.alt = 'SM';
+    emblem.className = 'loader-emblem-img';
     loaderLogo.parentNode.insertBefore(brandWrap, loaderLogo);
     brandWrap.appendChild(emblem);
     brandWrap.appendChild(loaderLogo);
@@ -89,36 +104,28 @@ function initLoadingScreen() {
         if (loaderBarContainer) loaderBarContainer.style.opacity = '0';
         const flare = loadingScreen.querySelector('.intro-flare');
         const bloom = loadingScreen.querySelector('.intro-bloom');
-        const emblem = loadingScreen.querySelector('.loader-emblem');
         if (flare) flare.style.opacity = '0';
         if (bloom) bloom.style.opacity = '0';
 
-        // Fly the centered brand wordmark directly to the top-left header logo
-        if (loaderLogo && headerLogo) {
-          const fromRect = loaderLogo.getBoundingClientRect();
+        // Fly BOTH the Chinar-leaf SM emblem AND SM WEB STUDIO together to the top-left header
+        if (brandWrap && headerLogo) {
+          const fromRect = brandWrap.getBoundingClientRect();
           const toRect = headerLogo.getBoundingClientRect();
 
           if (fromRect.width > 0 && toRect.width > 0) {
             const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
             const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
             const scale = Math.min(1, toRect.width / fromRect.width);
-
-            if (emblem) {
-              emblem.style.transition = 'opacity 0.25s ease, transform 0.35s ease';
-              emblem.style.opacity = '0';
-              emblem.style.transform = 'scale(0.6)';
-            }
-
-            loaderLogo.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`;
+            brandWrap.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`;
           }
         }
 
-        // Fade out backdrop as logo lands in top-left header
+        // Fade out backdrop as the brand unit lands on top-left header
         setTimeout(() => {
           loadingScreen.style.opacity = '0';
           loadingScreen.style.visibility = 'hidden';
           document.body.style.overflowY = 'auto';
-        }, 420);
+        }, 480);
       }, 220);
     }
     if (loaderBar) {
@@ -486,62 +493,79 @@ function initPurpleThreads() {
   let height = 0;
   let dpr = 1;
 
-  const strandCount = 30;
+  const strandCount = 72;
   const strands = Array.from({ length: strandCount }, (_, i) => {
     const ratio = i / (strandCount - 1);
+    const offset = (ratio - 0.5) * 2;
+    const centerBias = Math.exp(-offset * offset * 5.2);
     return {
       ratio,
-      offset: (ratio - 0.5) * 2,
-      phase: ratio * Math.PI * 2.4,
-      speed: 0.45 + (i % 5) * 0.08,
-      width: 0.65 + Math.sin(ratio * Math.PI) * 1.15,
-      hueShift: i % 3
+      offset,
+      centerBias,
+      phase: ratio * Math.PI * 3.1 + (i % 7) * 0.4,
+      speed: 0.35 + (i % 6) * 0.06,
+      width: 0.55 + centerBias * 1.15,
+      hueShift: i % 4
     };
   });
 
-  const particleCount = 46;
+  const particleCount = 75;
   const particles = Array.from({ length: particleCount }, (_, i) => ({
     t: Math.random(),
-    speed: 0.04 + Math.random() * 0.07,
+    speed: 0.03 + Math.random() * 0.06,
     strandIdx: i % strandCount,
-    size: 0.9 + Math.random() * 1.6,
+    size: 0.8 + Math.random() * 1.7,
     alpha: 0.35 + Math.random() * 0.65
   }));
 
-  function resize() {
+  function resize(force) {
+    const newW = window.innerWidth;
+    const newH = window.innerHeight;
+    // Ignore minor mobile URL-bar height shifts during scroll to prevent canvas flicker/glitch
+    if (!force && Math.abs(newW - width) <= 2 && Math.abs(newH - height) <= 140) {
+      return;
+    }
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
+    width = newW;
+    height = newH;
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  resize();
-  window.addEventListener('resize', resize, { passive: true });
+  resize(true);
+  window.addEventListener('resize', () => resize(false), { passive: true });
+  window.addEventListener('orientationchange', () => setTimeout(() => resize(true), 200), { passive: true });
 
-  function getPointOnThread(s, t, time, isMobile) {
-    const wave1 = Math.sin(t * 4.2 + time * s.speed + s.phase);
-    const wave2 = Math.cos(t * 2.5 - time * 0.35 + s.phase * 0.7);
+  function getPointOnThread(offset, phase, speed, t, time, isMobile) {
+    const wave1 = Math.sin(t * 4.5 + time * speed + phase);
+    const wave2 = Math.cos(t * 2.8 - time * 0.32 + phase * 0.65);
 
     if (isMobile) {
-      // Mobile: tight luminous pinched waist near vertical center fanning to top-right & bottom-right
-      const pinch = 0.14 + Math.pow(Math.abs(t - 0.5) * 2, 1.55) * 0.86;
-      const baseX = width * (0.05 + t * 1.05);
-      const centerCurveY = height * (0.72 - t * 0.44 + Math.sin(t * Math.PI) * 0.08);
-      const spreadY = s.offset * (height * 0.22) * pinch + wave1 * 14 * pinch;
-      const spreadX = s.offset * 18 * pinch + wave2 * 10;
-      return { x: baseX + spreadX, y: centerCurveY + spreadY };
+      // Dramatic sweeping C-curve from top-right -> tight white-hot waist -> bottom-right
+      const u = 1 - t;
+      const p0x = width * 1.08, p0y = -height * 0.03;
+      const p1x = width * 0.34, p1y = height * 0.32;
+      const p2x = width * 0.34, p2y = height * 0.68;
+      const p3x = width * 1.04, p3y = height * 1.04;
+
+      const spineX = u*u*u*p0x + 3*u*u*t*p1x + 3*u*t*t*p2x + t*t*t*p3x;
+      const spineY = u*u*u*p0y + 3*u*u*t*p1y + 3*u*t*t*p2y + t*t*t*p3y;
+
+      const pinch = 0.04 + Math.pow(Math.abs(t - 0.5) * 2, 1.45) * 0.96;
+      const spreadX = offset * (width * 0.24) * pinch + wave1 * 10 * pinch;
+      const spreadY = offset * (height * 0.06) * pinch + wave2 * 8 * pinch;
+      return { x: spineX + spreadX, y: spineY + spreadY };
     }
 
-    // Desktop: sweeping diagonal optical ribbon from bottom-left/center up to top-right
+    // Desktop: luminous sweeping diagonal optical ribbon from bottom-left/center to top-right
     const baseX = width * (-0.06 + t * 1.14);
     const baseY = height * (0.94 - Math.pow(t, 0.82) * 0.88);
-    const ribbonPinch = 0.32 + Math.sin(t * Math.PI) * 0.68;
-    const spread = s.offset * (height * 0.14) * ribbonPinch;
-    const flutter = wave1 * 18 + wave2 * 10;
+    const ribbonPinch = 0.22 + Math.sin(t * Math.PI) * 0.78;
+    const spread = offset * (height * 0.16) * ribbonPinch;
+    const flutter = wave1 * 16 + wave2 * 9;
     return {
-      x: baseX + s.offset * 22 + wave2 * 8,
+      x: baseX + offset * 28 + wave2 * 8,
       y: baseY + spread + flutter
     };
   }
@@ -558,63 +582,85 @@ function initPurpleThreads() {
     ctx.save();
     ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
 
-    // Draw sweeping purple threads
-    const segments = isMobile ? 28 : 38;
+    const segments = isMobile ? 36 : 44;
+
+    // 1. Soft wide atmospheric purple aura along the ribbon spine
+    if (!isLight) {
+      for (const aura of [
+        { width: isMobile ? 46 : 64, color: 'rgba(147, 51, 234, 0.16)' },
+        { width: isMobile ? 16 : 22, color: 'rgba(217, 70, 239, 0.24)' }
+      ]) {
+        ctx.beginPath();
+        for (let j = 0; j <= segments; j++) {
+          const t = j / segments;
+          const pt = getPointOnThread(0, 0, 0.4, t, time, isMobile);
+          if (j === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = aura.color;
+        ctx.lineWidth = aura.width;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
+
+    // 2. 72 dense overlapping fiber-optic strands with white-violet glowing core
     for (let i = 0; i < strandCount; i++) {
       const s = strands[i];
-      const centerDist = Math.abs(s.offset);
       const baseAlpha = isLight
-        ? (0.14 - centerDist * 0.07)
-        : (0.28 - centerDist * 0.16);
-
-      if (baseAlpha <= 0.01) continue;
+        ? (0.06 + s.centerBias * 0.16)
+        : (0.09 + s.centerBias * 0.44);
 
       ctx.beginPath();
       for (let j = 0; j <= segments; j++) {
         const t = j / segments;
-        const pt = getPointOnThread(s, t, time, isMobile);
+        const pt = getPointOnThread(s.offset, s.phase, s.speed, t, time, isMobile);
         if (j === 0) ctx.moveTo(pt.x, pt.y);
         else ctx.lineTo(pt.x, pt.y);
       }
 
-      const grad = ctx.createLinearGradient(0, height * 0.85, width, height * 0.1);
-      if (s.hueShift === 0) {
-        grad.addColorStop(0, `rgba(124, 58, 237, ${baseAlpha * 0.35})`);
-        grad.addColorStop(0.45, `rgba(168, 85, 247, ${baseAlpha * 1.25})`);
-        grad.addColorStop(0.75, `rgba(217, 70, 239, ${baseAlpha * 0.9})`);
-        grad.addColorStop(1, `rgba(99, 102, 241, ${baseAlpha * 0.2})`);
-      } else if (s.hueShift === 1) {
-        grad.addColorStop(0, `rgba(99, 102, 241, ${baseAlpha * 0.3})`);
-        grad.addColorStop(0.5, `rgba(192, 132, 252, ${baseAlpha * 1.35})`);
-        grad.addColorStop(1, `rgba(147, 51, 234, ${baseAlpha * 0.25})`);
+      if (!isLight && s.centerBias > 0.72) {
+        // White-hot luminous core threads
+        ctx.strokeStyle = `rgba(250, 235, 255, ${baseAlpha * 1.15})`;
       } else {
-        grad.addColorStop(0, `rgba(147, 51, 234, ${baseAlpha * 0.3})`);
-        grad.addColorStop(0.5, `rgba(139, 92, 246, ${baseAlpha * 1.1})`);
-        grad.addColorStop(1, `rgba(168, 85, 247, ${baseAlpha * 0.2})`);
+        const grad = ctx.createLinearGradient(0, height * 0.85, width, height * 0.1);
+        if (s.hueShift === 0) {
+          grad.addColorStop(0, `rgba(124, 58, 237, ${baseAlpha * 0.5})`);
+          grad.addColorStop(0.5, `rgba(192, 132, 252, ${baseAlpha * 1.25})`);
+          grad.addColorStop(1, `rgba(147, 51, 234, ${baseAlpha * 0.45})`);
+        } else if (s.hueShift === 1) {
+          grad.addColorStop(0, `rgba(147, 51, 234, ${baseAlpha * 0.45})`);
+          grad.addColorStop(0.5, `rgba(232, 121, 249, ${baseAlpha * 1.3})`);
+          grad.addColorStop(1, `rgba(99, 102, 241, ${baseAlpha * 0.4})`);
+        } else {
+          grad.addColorStop(0, `rgba(99, 102, 241, ${baseAlpha * 0.45})`);
+          grad.addColorStop(0.5, `rgba(168, 85, 247, ${baseAlpha * 1.2})`);
+          grad.addColorStop(1, `rgba(192, 132, 252, ${baseAlpha * 0.4})`);
+        }
+        ctx.strokeStyle = grad;
       }
 
-      ctx.strokeStyle = grad;
       ctx.lineWidth = s.width;
       ctx.stroke();
     }
 
-    // Draw sparkling light particles gliding along the threads
+    // 3. Sparkling stardust particles gliding along the threads
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
       if (!prefersReducedMotion) {
         p.t = (p.t + p.speed * 0.008) % 1;
       }
       const s = strands[p.strandIdx];
-      const pt = getPointOnThread(s, p.t, time, isMobile);
+      const pt = getPointOnThread(s.offset, s.phase, s.speed, p.t, time, isMobile);
       const edgeFade = Math.sin(p.t * Math.PI);
-      const alpha = p.alpha * edgeFade * (isLight ? 0.5 : 0.9);
+      const alpha = p.alpha * edgeFade * (isLight ? 0.55 : 0.95);
 
       if (alpha > 0.02) {
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, p.size, 0, Math.PI * 2);
         ctx.fillStyle = isLight
           ? `rgba(124, 58, 237, ${alpha})`
-          : `rgba(233, 213, 255, ${alpha})`;
+          : `rgba(245, 230, 255, ${alpha})`;
         ctx.fill();
       }
     }
